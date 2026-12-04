@@ -2,6 +2,13 @@
 
 ## December 4 v1 preparation
 
+December 4 follow-up: rebuilt and installed the clean `c8e8bba` candidate.
+All 446 build tests and packaged checks passed; 29 existing Community data files
+retained their hashes after the local upgrade. See
+[installer acceptance](INSTALLER_ACCEPTANCE_2026-12-04.md). This supersedes the
+older artifact status below; clean-machine acceptance and Google approval remain
+unconfirmed.
+
 Work continues on `release/v1-readiness`. The user reports successful Google
 sign-in and team Drive use. December 1 inspection confirmed a connected demo
 team with owner/editor permissions, and the dedicated recording subfolder
