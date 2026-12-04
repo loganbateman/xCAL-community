@@ -25,8 +25,9 @@ Portable: `dist/releases/xCAL-Community-0.2.4-beta-20261204-164143-windows-x64.z
 Private evidence is under Community user data at
 `installer-tests/20261204-114320`. Do not upload private workspace files.
 
-This tested an existing Windows account on build 26300. It did not test a clean
-Windows machine, uninstall/reinstall, downloaded-file SmartScreen behavior,
-live Google login, or updating from a published GitHub release. Current Google
-verification approval remains unconfirmed. Hold public v1 until those release
-acceptance requirements are addressed.
+The automated acceptance recorded here tested an existing Windows account on
+build 26300. The maintainer subsequently reported a clean-machine pass and
+successful access from other email accounts; their test steps and logs are not
+in this repository. Uninstall/reinstall, downloaded-file SmartScreen behavior,
+and updating from a published GitHub release were not part of this automated
+acceptance. Google verification remains pending under the 100-user cap.
