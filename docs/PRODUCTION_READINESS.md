@@ -15,11 +15,12 @@ and dependency consistency passed. `pip-audit -r requirements.txt` reported no
 known vulnerabilities. One native Qt suite run stalled at the sign-in cancellation
 test; headless execution completed. Native UI test timing still needs investigation.
 
-Follow-up: isolated the threaded cancellation regression in a fresh subprocess
-with a 30-second timeout after the first Windows CI test step stalled. The
-complete local suite then passed with 446 tests in 14.39 seconds. The assertion
-still exercises the real worker cancellation and dialog shutdown. CI was rerun
-after this test-isolation change.
+Follow-up: the Windows runner reproduced the cancellation test timeout even in
+isolation (445 other tests passed). The regression now runs a normal Qt event
+loop instead of polling with QTest.qWait, in a fresh subprocess with a 45-second
+limit. The complete local suite passed with 446 tests in 10.97 seconds. The
+assertion still exercises real worker cancellation and dialog shutdown. CI has
+per-test and job timeouts and was rerun after this test-harness change.
 
 Fixed a stale network callback failure caused by a local QTimer import shadowing
 the module import. A restored network now schedules rechecking safely when the
@@ -57,6 +58,8 @@ contains its previous dependencies and must be rebuilt before distribution.
 The source version stays at the local 0.2.4 candidate during v1 preparation.
 The next release steps are final review of accumulated beta changes, a clean
 candidate build, installer/upgrade acceptance, and current Google review evidence.
+
+## December 1 historical assessment
 
 Updated December 1, 2026. **Hold wider release.** Community is an implemented
 Windows beta with a local 0.2.4 candidate. Public Google onboarding and real
