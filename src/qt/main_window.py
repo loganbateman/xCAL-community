@@ -9,6 +9,7 @@ from dataclasses import replace
 from time import monotonic
 from PySide6.QtCore import QObject, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QIcon
+from PySide6.QtNetwork import QNetworkInformation
 from PySide6.QtWidgets import QMainWindow, QWidget, QHBoxLayout, QStackedWidget, QSizePolicy, QLayout
 
 import config
@@ -50,6 +51,8 @@ class MainWindow(QMainWindow):
         self._allow_close = False
         self._offline_syncing = False
         self._connecting = False
+        self._network_offline = False
+        self._connection_generation = 0
         self._sync_events = {}
         self._sync_queue_dialog = None
         self._sync_progress_bridge = _SyncProgressBridge(self)
@@ -147,6 +150,12 @@ class MainWindow(QMainWindow):
         self._navigate("Sessions")
         if not config.GOOGLE_DRIVE_FOLDER_ID:
             QTimer.singleShot(300, lambda: self._navigate("Settings"))
+        self._network_info = None
+        if not config.RECOVERY_MODE and QNetworkInformation.loadDefaultBackend():
+            self._network_info = QNetworkInformation.instance()
+            if self._network_info is not None:
+                self._network_info.reachabilityChanged.connect(self._network_reachability_changed)
+                self._network_reachability_changed(self._network_info.reachability())
         self._connect()
         self._refresh_offline_catalogs(force=True)
         self._load_team_naming()
@@ -311,10 +320,32 @@ class MainWindow(QMainWindow):
         self._navigate("Compare")
         self._compare.preload_a(setup)
 
+    def _network_reachability_changed(self, reachability):
+        if self._closing or config.RECOVERY_MODE:
+            return
+        offline = reachability in (QNetworkInformation.Reachability.Disconnected,
+                                   QNetworkInformation.Reachability.Local,
+                                   QNetworkInformation.Reachability.Site)
+        self._connection_generation += 1
+        self._network_offline = offline
+        # A restored network is not proof of Drive access. Recheck before green.
+        self._cloud_connected = False
+        self._supabase_connected = False
+        self._drive_connected = False
+        self._refresh_sync_indicator()
+        if self._sync_queue_dialog is not None:
+            self._sync_queue_dialog.set_connections(False, False)
+        if not offline:
+            self._sidebar.set_connecting()
+            self._connect()
+
     def _connect(self, attempt: int = 1):
         if self._closing or self._connecting or config.RECOVERY_MODE:
             return
+        if self._network_offline:
+            return
         self._connecting = True
+        generation = self._connection_generation
 
         def _check():
             supabase_ok = db.check_connection()
@@ -330,6 +361,10 @@ class MainWindow(QMainWindow):
 
         def _done(result):
             self._connecting = False
+            if generation != self._connection_generation or self._network_offline:
+                if not self._network_offline and not self._closing:
+                    QTimer.singleShot(0, self._connect)
+                return
             supabase_ok, drive_ok = result
             ok = supabase_ok and drive_ok
             self._cloud_connected = ok
@@ -347,15 +382,12 @@ class MainWindow(QMainWindow):
             if self._sync_queue_dialog is not None:
                 self._sync_queue_dialog.set_connections(
                     supabase_ok, drive_ok)
-            # Setup/Parts queues target Supabase and should not wait for Drive.
-            # File queue failures are retained independently by sync_pending.
+            # Catalog and file queue failures remain independent.
             if supabase_ok:
                 self._sync_offline_work()
                 self._refresh_offline_catalogs()
-            # Supabase free tier can be waking from a pause — the first check may
-            # fail or time out. Retry a few times with backoff before giving up.
+            # Transient Drive failures get a bounded retry with backoff.
             if not ok and attempt < 4 and not self._closing:
-                from PySide6.QtCore import QTimer
                 self._sidebar.set_connecting()
                 QTimer.singleShot(2500 * attempt,
                                   lambda: self._connect(attempt + 1))

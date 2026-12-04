@@ -53,6 +53,44 @@ def test_saved_login_can_continue_without_source_checkout_client(monkeypatch):
     dialog.deleteLater()
 
 
+def test_close_cancels_running_sign_in_before_dialog_finishes(monkeypatch):
+    from threading import Event
+    from time import monotonic, sleep
+    from PySide6.QtTest import QTest
+    from qt.workers import check_interruption
+
+    application = app()
+    started, stopped = Event(), Event()
+    monkeypatch.setattr("qt.views.team_onboarding_qt.drive.cached_user", lambda: None)
+    monkeypatch.setattr("qt.views.team_onboarding_qt.drive.has_saved_credentials", lambda: False)
+
+    def authorize():
+        started.set()
+        try:
+            while True:
+                check_interruption()
+                sleep(0.01)
+        finally:
+            stopped.set()
+
+    monkeypatch.setattr("qt.views.team_onboarding_qt.drive.authorize", authorize)
+    dialog = TeamOnboardingDialog(client_ready=True)
+    dialog.show()
+    dialog.account_continue.click()
+    deadline = monotonic() + 3
+    while not started.is_set() and monotonic() < deadline:
+        QTest.qWait(10)
+    dialog.reject()
+    while dialog.isVisible() and monotonic() < deadline:
+        application.processEvents()
+        QTest.qWait(10)
+    assert started.is_set() and stopped.is_set()
+    assert not dialog.isVisible()
+    assert dialog.result() == QDialog.Rejected
+    assert dialog.selection is None
+    dialog.deleteLater()
+
+
 def test_creation_requires_name_and_selected_folder_and_performs_no_write():
     app()
     dialog = TeamOnboardingDialog(client_ready=True)

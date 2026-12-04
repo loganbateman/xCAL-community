@@ -1,5 +1,5 @@
 """Google-account-first team profile chooser for xCAL Community."""
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QThread, QTimer
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QStackedWidget, QVBoxLayout, QWidget,
@@ -22,6 +22,7 @@ class TeamOnboardingDialog(QDialog):
         self.client_ready = client_ready
         self.saved_login_ready = drive.has_saved_credentials()
         self.allow_create = allow_create
+        self._reject_requested = False
 
         root = QVBoxLayout(self)
         self._pages = QStackedWidget()
@@ -46,6 +47,23 @@ class TeamOnboardingDialog(QDialog):
         self._page_changed(0)
         if initial_user is not None:
             self._account_ready(initial_user)
+
+    def reject(self):
+        running = [thread for thread in self.findChildren(QThread) if thread.isRunning()]
+        if running:
+            self._reject_requested = True
+            self._pages.setEnabled(False)
+            self.back.setEnabled(False)
+            self.status.setText("Cancelling sign-in and waiting for current work to finish…")
+            for thread in running:
+                thread.requestInterruption()
+            QTimer.singleShot(100, self.reject)
+            return
+        super().reject()
+
+    def closeEvent(self, event):
+        event.ignore()
+        self.reject()
 
     def _build_account_page(self):
         page = QWidget()
@@ -172,10 +190,14 @@ class TeamOnboardingDialog(QDialog):
             return drive.authorize()
 
         def done(user):
+            if self._reject_requested:
+                return
             self._set_account_busy(False)
             self._account_ready(user)
 
         def failed(message):
+            if self._reject_requested:
+                return
             self._set_account_busy(False)
             self.status.setText(f"Google sign-in did not finish: {message}")
 

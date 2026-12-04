@@ -213,20 +213,20 @@ class Sidebar(QFrame):
             connected if supabase_connected is None else supabase_connected)
         drive_connected = (
             connected if drive_connected is None else drive_connected)
-        any_connected = supabase_connected or drive_connected
         both_connected = supabase_connected and drive_connected
 
         if sync_summary and sync_summary.total:
             if sync_summary.errors:
                 self._dot.setStyleSheet("color: #e74c3c;")
-                prefix = "Connected" if both_connected else "Cloud issue"
+                prefix = "Connected" if both_connected else "Cloud issue" if drive_connected else "Offline"
                 self._status.setText(
                     f" {prefix} · {sync_summary.errors} need attention")
             else:
                 self._dot.setStyleSheet(f"color: {config.COLOR_WARNING};")
-                prefix = "Connected" if both_connected else "Partly connected"
+                prefix = "Connected" if both_connected else "Sync issue" if drive_connected else "Offline"
+                action = "uploading…" if both_connected else "waiting"
                 self._status.setText(
-                    f" {prefix} · {sync_summary.total} uploading\u2026")
+                    f" {prefix} · {sync_summary.total} {action}")
             details = []
             if sync_summary.files:
                 details.append(f"{sync_summary.files} data/video")
@@ -247,12 +247,11 @@ class Sidebar(QFrame):
             self._status.setToolTip(
                 "No uploads are waiting on this device. Files use Google Drive; "
                 "setups and Parts also use Google Drive. Click to open the sync queue.")
-        elif any_connected:
+        elif drive_connected:
             self._dot.setStyleSheet(f"color: {config.COLOR_WARNING};")
-            service = "Local catalog" if supabase_connected else "Google Drive"
-            self._status.setText(f" {service} available")
+            self._status.setText(" Drive available · sync issue")
             self._status.setToolTip(
-                f"{service} is available; the other cloud service is offline. "
+                "Google Drive is reachable, but team catalog sync needs attention. "
                 "Click to open the sync queue.")
         else:
             self._dot.setStyleSheet("color: #e74c3c;")

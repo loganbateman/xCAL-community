@@ -1,7 +1,7 @@
 name: Community checks
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/**']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -15,9 +15,11 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-      - run: python -m pip install -r requirements.txt pytest pyflakes
+      - run: python -m pip install -r requirements.txt pytest pyflakes pip-audit
       - run: python scripts/check_publication.py
-      - run: python -m pyflakes src scripts
+      - run: python -m pip check
+      - run: python -m pip_audit -r requirements.txt --progress-spinner off
+      - run: python -m pyflakes src scripts tests
       - run: python -m pytest -q
         env:
           QT_QPA_PLATFORM: offscreen

@@ -8,6 +8,10 @@ For the portable ZIP, extract the entire folder and open **xCAL Community.exe**.
 
 No Python or configuration files are needed. This is an unsigned beta, so Windows or Google may display a warning. If access is blocked, contact the maintainer with the message shown.
 
+Public Google account access is still awaiting validation. The local 0.2.4
+candidate has not been published. See [release readiness](PRODUCTION_READINESS.md)
+for the remaining acceptance checks.
+
 ## Sign in and choose a team
 
 Sign in with Google, then choose your team or create one. For this beta, use a dedicated test folder.

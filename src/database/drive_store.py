@@ -83,6 +83,8 @@ class DriveStore:
                 CREATE TABLE IF NOT EXISTS conflicts (
                     event_id TEXT PRIMARY KEY, collection TEXT, key TEXT,
                     body TEXT NOT NULL);
+                CREATE INDEX IF NOT EXISTS events_record ON events (
+                    json_extract(body, '$.table'), json_extract(body, '$.key'));
             """)
 
     @contextmanager
@@ -112,8 +114,9 @@ class DriveStore:
         if not resolves and connection.execute(
                 "SELECT 1 FROM conflicts WHERE collection=? AND key=?", (table, key)).fetchone():
             raise CatalogConflict("This record has conflicting team edits. Resolve it in Settings before saving.")
-        related = [event for event in self._events(connection)
-                   if event["table"] == table and event["key"] == key]
+        related = [json.loads(row[0]) for row in connection.execute(
+            "SELECT body FROM events WHERE json_extract(body, '$.table')=? "
+            "AND json_extract(body, '$.key')=?", (table, key))]
         referenced = {parent for event in related for parent in event["parents"]}
         event = {"schema": 1, "id": str(uuid4()), "table": table, "key": key,
                  "parents": parents if parents is not None else [event["id"] for event in related if event["id"] not in referenced],
