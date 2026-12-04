@@ -15,6 +15,12 @@ and dependency consistency passed. `pip-audit -r requirements.txt` reported no
 known vulnerabilities. One native Qt suite run stalled at the sign-in cancellation
 test; headless execution completed. Native UI test timing still needs investigation.
 
+Follow-up: isolated the threaded cancellation regression in a fresh subprocess
+with a 30-second timeout after the first Windows CI test step stalled. The
+complete local suite then passed with 446 tests in 14.39 seconds. The assertion
+still exercises the real worker cancellation and dialog shutdown. CI was rerun
+after this test-isolation change.
+
 Fixed a stale network callback failure caused by a local QTimer import shadowing
 the module import. A restored network now schedules rechecking safely when the
 previous connection result arrives; an offline result does not turn status green.
