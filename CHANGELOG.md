@@ -1,5 +1,22 @@
 # Changelog
 
+## V1 preparation - Unreleased
+
+- Index catalog events by record so local saves avoid decoding unrelated history.
+  Existing catalogs gain the index automatically while retaining their event IDs.
+- Update Pillow to 13.0.0 and python-dotenv to 1.2.2 following dependency audit.
+- Audit runtime requirements in CI and run checks on release branches.
+
+## 0.2.4 - Unreleased candidate
+
+- Add bounded, cancellable Google browser sign-in with an account chooser.
+- Validate the staged application before installer and portable packaging.
+- Update Requests to 2.34.2.
+- Refresh conflict comparisons safely when a shared record changes or another
+  device resolves the conflict during review; preserve the synced decision.
+- Flush deferred Qt object deletion between tests and include test linting and
+  dependency consistency checks in CI.
+
 ## Unreleased - OTK guide baseline draft
 
 - Give every Community team an editable OTK dry-baseline draft sourced from the

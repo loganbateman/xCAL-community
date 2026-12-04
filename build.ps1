@@ -38,6 +38,10 @@ try {
         Remove-Item Env:XCAL_PUBLIC_OAUTH_CLIENT_FILE -ErrorAction SilentlyContinue
     }
     Write-Host 'Community app: dist/xCAL-community/xCAL Community.exe'
+    $bundleArgs = @('scripts/check_bundle.py', 'dist/xCAL-community')
+    if ($OAuthClient) { $bundleArgs += '--require-oauth' }
+    & $communityPython @bundleArgs
+    if ($LASTEXITCODE -ne 0) { throw 'Bundle safety check failed.' }
     $smokeArgs = @('--smoke-test')
     if ($OAuthClient) { $smokeArgs += '--expect-oauth-client' }
     $smokeProcess = Start-Process -FilePath (Join-Path $PSScriptRoot 'dist\xCAL-community\xCAL Community.exe') -ArgumentList $smokeArgs -WindowStyle Hidden -PassThru

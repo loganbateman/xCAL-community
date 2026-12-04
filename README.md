@@ -22,6 +22,9 @@ Use **Settings > Workspace > Updates** to check for updates.
 
 This is an unsigned Windows beta. If Windows or Google blocks access, contact the maintainer with the message shown.
 
+Public Google sign-in and two-device collaboration are still awaiting live validation.
+The 0.2.4 candidate is local and unpublished; see [release readiness](docs/PRODUCTION_READINESS.md).
+
 [Team setup help](docs/GOOGLE_DRIVE_SETUP.md) · [Quick start](docs/BETA_QUICKSTART.md) · [Report a problem](https://github.com/loganbateman/xCAL-community/issues)
 
 For contributors: [development guide](docs/DEVELOPMENT.md) · [contributing](CONTRIBUTING.md) · [MIT license](LICENSE).

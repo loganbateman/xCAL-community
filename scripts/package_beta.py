@@ -7,6 +7,8 @@ import subprocess
 import sys
 import zipfile
 
+from check_bundle import check_bundle
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 import config  # noqa: E402
@@ -14,6 +16,7 @@ import config  # noqa: E402
 
 def main():
     app = ROOT / 'dist' / 'xCAL-community'
+    check_bundle(app, require_oauth=True)
     if not (app / 'xCAL Community.exe').is_file():
         raise ValueError('Build the app before packaging.')
     if (app / 'xCAL.exe').exists():

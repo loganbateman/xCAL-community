@@ -156,14 +156,10 @@ def _credentials(interactive: bool) -> Credentials | None:
             )
 
         try:
+            from qt.workers import check_interruption
+            from utils.google_oauth import browser_login
             flow = InstalledAppFlow.from_client_secrets_file(client_file, SCOPES)
-            credentials = flow.run_local_server(
-                host="localhost",
-                port=0,
-                open_browser=True,
-                authorization_prompt_message="Opening Google sign-in in your browser...",
-                success_message="Google Drive connected. You can close this browser tab.",
-            )
+            credentials = browser_login(flow, check_interruption)
         except (OSError, ValueError) as exc:
             raise GoogleDriveError(f"Google sign-in failed: {exc}") from exc
 

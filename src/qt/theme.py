@@ -268,6 +268,12 @@ def stylesheet() -> str:
         border: 1px solid #8ab4f8;
     }}
     QTableWidget::item {{ padding: 5px 7px; }}
+    QTableWidget#TeamMembersTable {{
+        selection-background-color: #41464f;
+    }}
+    QTableWidget#TeamMembersTable::item:selected {{
+        background-color: #41464f; color: {TEXT};
+    }}
     QHeaderView::section {{
         background-color: {CARD}; color: {TEXT};
         border: none; border-right: 1px solid {BORDER};

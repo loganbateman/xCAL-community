@@ -92,15 +92,15 @@ class SettingsView(QWidget):
         col, team_col, workspace_col = sections
         drive_card = self._build_drive_setup_card()
         team_col.addWidget(self._build_team_card())
-        parameters = QPushButton("Edit fields && part types")
+        parameters = QPushButton("Customize Setup Parameters")
         parameters.clicked.connect(self._edit_team_parameters)
         workspace_col.addWidget(self._action_card(
-            "Fields", "Setup sections, tuning parameters and part types.", parameters))
+            "Customize Setup Parameters", "Setup sections, tuning parameters and part types.", parameters))
 
-        self._maintenance_button = QPushButton("Edit checklist && intervals")
+        self._maintenance_button = QPushButton("Edit Maintenance Checklist")
         self._maintenance_button.clicked.connect(self._edit_maintenance)
         workspace_col.addWidget(self._action_card(
-            "Maintenance", "Pre-session checks and service intervals.", self._maintenance_button))
+            "Maintenance Checklist", "Pre-session checks and service intervals.", self._maintenance_button))
 
         # Cloud services card
         card = QFrame()
@@ -354,6 +354,7 @@ class SettingsView(QWidget):
         members_header.addWidget(self._manage_sharing)
         members_layout.addLayout(members_header)
         self._members_table = QTableWidget(0, 4)
+        self._members_table.setObjectName("TeamMembersTable")
         self._members_table.setHorizontalHeaderLabels(["Name", "Google email", "Role", ""])
         self._members_table.verticalHeader().setDefaultSectionSize(54)
         self._members_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -533,13 +534,14 @@ class SettingsView(QWidget):
                 # Keep an underlying text item for accessibility, automated
                 # inspection and clean copy/paste even though the visible cell
                 # uses a direct role picker.
-                self._members_table.setItem(
-                    row, 2, QTableWidgetItem(roles.get(entry.get("role"), entry.get("role", "—"))))
+                role_item = QTableWidgetItem(roles.get(entry.get("role"), entry.get("role", "—")))
+                role_item.setTextAlignment(Qt.AlignCenter)
+                self._members_table.setItem(row, 2, role_item)
                 picker = QComboBox()
                 picker.setObjectName("MemberRolePicker")
                 picker.setMinimumWidth(132)
                 picker.setStyleSheet(
-                    "QComboBox#MemberRolePicker { padding: 4px 28px 4px 10px; "
+                    "QComboBox#MemberRolePicker { margin: 5px 6px; padding: 4px 28px 4px 10px; "
                     "min-height: 28px; color: #f1f3f4; background: #202124; }"
                     "QComboBox#MemberRolePicker QAbstractItemView { "
                     "color: #f1f3f4; background: #202124; selection-background-color: #44474e; }")
@@ -563,6 +565,8 @@ class SettingsView(QWidget):
                     lambda _checked=False, item=entry, control=picker:
                     self._change_team_member_role(item, control, action="remove"))
                 host = QWidget()
+                host.setObjectName("MemberActionCell")
+                host.setStyleSheet("QWidget#MemberActionCell { background: transparent; }")
                 remove_layout = QHBoxLayout(host)
                 remove_layout.setContentsMargins(0, 0, 0, 0)
                 remove_layout.addWidget(remove, 0, Qt.AlignCenter)
@@ -989,27 +993,39 @@ class SettingsView(QWidget):
         dialog.resize(780, 560)
         layout = QVBoxLayout(dialog)
         listing = QListWidget()
-        for entry in entries:
-            listing.addItem(f"{entry['event']['table']} · {', '.join(entry['fields'])}")
         layout.addWidget(listing)
         preview = QPlainTextEdit()
         preview.setReadOnly(True)
         layout.addWidget(preview)
         listing.currentRowChanged.connect(lambda row: preview.setPlainText(json.dumps(
-            {"current": entries[row]["current"], "other_edit": entries[row]["event"]["after"]}, indent=2)) if row >= 0 else None)
-        listing.setCurrentRow(0)
+            {"current": entries[row]["current"], "other_edit": entries[row]["event"]["after"]}, indent=2)) if 0 <= row < len(entries) else preview.clear())
+
+        def populate():
+            listing.clear()
+            for entry in entries:
+                listing.addItem(f"{entry['event']['table']} · {', '.join(entry['fields'])}")
+            listing.setCurrentRow(0)
+
+        populate()
         for label, field in (("Keep current version", "current"), ("Use other edit", "after")):
             button = QPushButton(label)
             def resolve(_checked=False, selected_field=field):
-                entry = entries[listing.currentRow()]
+                row = listing.currentRow()
+                if not 0 <= row < len(entries):
+                    return
+                entry = entries[row]
                 if QMessageBox.question(dialog, "Resolve conflict", "Apply this version? Both original edits remain in Drive history.") != QMessageBox.Yes:
                     return
                 value = entry["current"] if selected_field == "current" else entry["event"]["after"]
                 try:
                     store.resolve(entry["event"]["table"], entry["event"]["key"], value,
                                   expected=entry["current"])
-                except RuntimeError as exc:
+                except (RuntimeError, ValueError) as exc:
                     QMessageBox.warning(dialog, "Refresh comparison", str(exc))
+                    entries[:] = store.conflicts()
+                    populate()
+                    if not entries:
+                        dialog.accept()
                     return
                 dialog.accept()
                 if self._on_reconnect:

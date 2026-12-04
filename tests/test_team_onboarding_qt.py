@@ -53,6 +53,69 @@ def test_saved_login_can_continue_without_source_checkout_client(monkeypatch):
     dialog.deleteLater()
 
 
+def test_close_cancels_running_sign_in_before_dialog_finishes(monkeypatch):
+    # Isolate the real QThread check and preserve diagnostics if Qt stalls.
+    import os
+    import subprocess
+    import sys
+    if os.environ.get('XCAL_CANCEL_TEST_CHILD') != '1':
+        result = subprocess.run(
+            [sys.executable, '-m', 'pytest', '-q', '-o', 'faulthandler_timeout=10',
+             __file__ + '::test_close_cancels_running_sign_in_before_dialog_finishes'],
+            env={**os.environ, 'XCAL_CANCEL_TEST_CHILD': '1', 'QT_QPA_PLATFORM': 'offscreen'},
+            capture_output=True, text=True, timeout=45)
+        assert result.returncode == 0, result.stdout + result.stderr
+        return
+    from threading import Event
+    from time import sleep
+    from PySide6.QtCore import QEventLoop, QTimer
+    from qt.workers import check_interruption
+
+    application = app()
+    started, stopped = Event(), Event()
+    monkeypatch.setattr("qt.views.team_onboarding_qt.drive.cached_user", lambda: None)
+    monkeypatch.setattr("qt.views.team_onboarding_qt.drive.has_saved_credentials", lambda: False)
+
+    def authorize():
+        started.set()
+        try:
+            while True:
+                check_interruption()
+                sleep(0.01)
+        finally:
+            stopped.set()
+
+    monkeypatch.setattr("qt.views.team_onboarding_qt.drive.authorize", authorize)
+    dialog = TeamOnboardingDialog(client_ready=True)
+    dialog.show()
+    dialog.account_continue.click()
+    # Use the same Qt event dispatch as the application. QTest.qWait can
+    # contend with Python workers for the GIL on Windows.
+    loop = QEventLoop(application)
+    poll = QTimer()
+    deadline = QTimer()
+    deadline.setSingleShot(True)
+    deadline.timeout.connect(loop.quit)
+
+    def check_state():
+        if started.is_set() and not dialog._reject_requested:
+            dialog.reject()
+        if stopped.is_set() and not dialog.isVisible():
+            loop.quit()
+
+    poll.timeout.connect(check_state)
+    poll.start(10)
+    deadline.start(3000)
+    loop.exec()
+    poll.stop()
+    deadline.stop()
+    assert started.is_set() and stopped.is_set()
+    assert not dialog.isVisible()
+    assert dialog.result() == QDialog.Rejected
+    assert dialog.selection is None
+    dialog.deleteLater()
+
+
 def test_creation_requires_name_and_selected_folder_and_performs_no_write():
     app()
     dialog = TeamOnboardingDialog(client_ready=True)
