@@ -54,17 +54,16 @@ def test_saved_login_can_continue_without_source_checkout_client(monkeypatch):
 
 
 def test_close_cancels_running_sign_in_before_dialog_finishes(monkeypatch):
-    # Give the real QThread cancellation check its own Qt event loop. Other UI
-    # tests leave deferred work that can deadlock event processing in this case.
+    # Isolate the real QThread check and preserve diagnostics if Qt stalls.
     import os
     import subprocess
     import sys
     if os.environ.get('XCAL_CANCEL_TEST_CHILD') != '1':
         result = subprocess.run(
-            [sys.executable, '-m', 'pytest', '-q',
+            [sys.executable, '-m', 'pytest', '-q', '-o', 'faulthandler_timeout=10',
              __file__ + '::test_close_cancels_running_sign_in_before_dialog_finishes'],
             env={**os.environ, 'XCAL_CANCEL_TEST_CHILD': '1', 'QT_QPA_PLATFORM': 'offscreen'},
-            capture_output=True, text=True, timeout=30)
+            capture_output=True, text=True, timeout=45)
         assert result.returncode == 0, result.stdout + result.stderr
         return
     from threading import Event
