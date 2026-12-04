@@ -67,8 +67,8 @@ def test_close_cancels_running_sign_in_before_dialog_finishes(monkeypatch):
         assert result.returncode == 0, result.stdout + result.stderr
         return
     from threading import Event
-    from time import monotonic, sleep
-    from PySide6.QtTest import QTest
+    from time import sleep
+    from PySide6.QtCore import QEventLoop, QTimer
     from qt.workers import check_interruption
 
     application = app()
@@ -89,13 +89,26 @@ def test_close_cancels_running_sign_in_before_dialog_finishes(monkeypatch):
     dialog = TeamOnboardingDialog(client_ready=True)
     dialog.show()
     dialog.account_continue.click()
-    deadline = monotonic() + 3
-    while not started.is_set() and monotonic() < deadline:
-        QTest.qWait(10)
-    dialog.reject()
-    while dialog.isVisible() and monotonic() < deadline:
-        application.processEvents()
-        QTest.qWait(10)
+    # Use the same Qt event dispatch as the application. QTest.qWait can
+    # contend with Python workers for the GIL on Windows.
+    loop = QEventLoop(application)
+    poll = QTimer()
+    deadline = QTimer()
+    deadline.setSingleShot(True)
+    deadline.timeout.connect(loop.quit)
+
+    def check_state():
+        if started.is_set() and not dialog._reject_requested:
+            dialog.reject()
+        if stopped.is_set() and not dialog.isVisible():
+            loop.quit()
+
+    poll.timeout.connect(check_state)
+    poll.start(10)
+    deadline.start(3000)
+    loop.exec()
+    poll.stop()
+    deadline.stop()
     assert started.is_set() and stopped.is_set()
     assert not dialog.isVisible()
     assert dialog.result() == QDialog.Rejected
